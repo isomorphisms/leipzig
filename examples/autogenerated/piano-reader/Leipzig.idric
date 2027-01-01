@@ -1,0 +1,90 @@
+module Leipzig
+
+import Data.Text
+
+data Activity : Type where [external]
+data View : Type where [external]
+data Resources : Type where [external]
+data Intent : Type where [external]
+
+%foreign "dex:virtual:Landroid/app/Activity;:getResources:()Landroid/content/res/Resources;"
+resources_of : Activity → PrimIO Resources
+%foreign "dex:virtual:Landroid/content/res/Resources;:getIdentifier:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I"
+resource_number : Resources → Text → Text → Text → PrimIO Int32
+%foreign "dex:virtual:Landroid/content/res/Resources;:getResourceEntryName:(I)Ljava/lang/String;"
+resource_name : Resources → Int32 → PrimIO Text
+%foreign "dex:virtual:Landroid/app/Activity;:setContentView:(I)V"
+show_page : Activity → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/app/Activity;:getIntent:()Landroid/content/Intent;"
+launch_intent : Activity → PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:getIntExtra:(Ljava/lang/String;I)I"
+page_request : Intent → Text → Int32 → PrimIO Int32
+%foreign "dex:construct:Landroid/content/Intent;:<init>:()V"
+new_intent : PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:setClassName:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"
+target_activity : Intent → Text → Text → PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:putExtra:(Ljava/lang/String;I)Landroid/content/Intent;"
+with_page : Intent → Text → Int32 → PrimIO Intent
+%foreign "dex:virtual:Landroid/app/Activity;:startActivity:(Landroid/content/Intent;)V"
+open_activity : Activity → Intent → PrimIO ()
+%foreign "dex:virtual:Landroid/app/Activity;:finish:()V"
+close_page : Activity → PrimIO ()
+%foreign "dex:virtual:Landroid/view/View;:getId:()I"
+view_id : View → PrimIO Int32
+%foreign "dex:virtual:Landroid/view/View;:findViewById:(I)Landroid/view/View;"
+inside : View → Int32 → PrimIO View
+%foreign "dex:virtual:Landroid/view/View;:getVisibility:()I"
+visibility : View → PrimIO Int32
+%foreign "dex:virtual:Landroid/view/View;:setVisibility:(I)V"
+set_visibility : View → Int32 → PrimIO ()
+
+application : Text
+application = "org.isomorphisms.leipzig"
+
+layout_number : Resources → Text → IO Int32
+layout_number resources name = primIO (resource_number resources name "layout" application)
+
+%cg dex activity create_view receive_action
+
+%export "dex:create_view"
+create_view : Activity → IO ()
+create_view activity = do
+  resources ← primIO (resources_of activity)
+  default_page ← layout_number resources "prelude"
+  request ← primIO (launch_intent activity)
+  requested ← primIO (page_request request "page" default_page)
+  first_page ← layout_number resources "guide"
+  last_page ← layout_number resources "score_108"
+  if requested < first_page
+    then primIO (show_page activity default_page)
+    else if requested > last_page
+      then primIO (show_page activity default_page)
+      else primIO (show_page activity requested)
+
+%export "dex:receive_action"
+receive_action : Activity → View → IO ()
+receive_action activity tapped = do
+  resources ← primIO (resources_of activity)
+  identity ← primIO (view_id tapped)
+  back ← primIO (resource_number resources "back" "id" application)
+  bar ← primIO (resource_number resources "bar" "id" application)
+  if identity ≟ back
+    then primIO (close_page activity)
+    else if identity ≟ bar
+      then do
+        detail ← primIO (resource_number resources "detail" "id" application)
+        line ← primIO (inside tapped detail)
+        state ← primIO (visibility line)
+        if state ≟ 8
+          then primIO (set_visibility line 0)
+          else primIO (set_visibility line 8)
+      else do
+        name ← primIO (resource_name resources identity)
+        destination ← layout_number resources name
+        blank ← primIO new_intent
+        target ← primIO (target_activity blank application "Idric.Generated")
+        page ← primIO (with_page target "page" destination)
+        primIO (open_activity activity page)
+
+main : IO ()
+main = pure ()

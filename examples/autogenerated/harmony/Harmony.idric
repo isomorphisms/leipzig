@@ -1,0 +1,65 @@
+module Harmony
+
+import Data.List
+import Data.Text
+
+record Reading where
+  constructor Chord
+  root : Int
+  quality : Text
+  fit : Int
+
+||| The adapter normalizes the whole window to 1000 units. Prefer a
+||| smaller chord when the extra tone accounts for little of the window.
+at_root : Int → Int → List Int → List Reading
+at_root low base [r, _, _, flat_three, three, four, flat_five, five, sharp_five, six, flat_seven, seven] =
+  if r ≟ 0 then [] else
+    concat [
+      offer "M"     0 [three, five],
+      offer "m"     0 [flat_three, five],
+      offer "dim"   8 [flat_three, flat_five],
+      offer "aug"  22 [three, sharp_five],
+      offer "sus4" 48 [four, five],
+      offer "7"   100 [three, five, flat_seven],
+      offer "M7"  115 [three, five, seven],
+      offer "m7"  110 [flat_three, five, flat_seven],
+      offer "hd7" 105 [flat_three, flat_five, flat_seven],
+      offer "dim7" 92 [flat_three, flat_five, six],
+      offer "7s4" 130 [four, five, flat_seven]
+    ]
+  where
+    offer : Text → Int → List Int → List Reading
+    offer name cost others =
+      if all (> 0) others
+        then [Chord base name (r + sum others - cost + (if low ≟ base then 24 else 0))]
+        else []
+at_root _ _ _ = []
+
+readings : Int → List Int → List Reading
+readings low weights = concatMap propose [0..11]
+  where
+    propose : Nat → List Reading
+    propose base = at_root low (cast base) (drop base weights ++ take base weights)
+
+encode : Reading → Text
+encode chord = show chord.root ++ "/" ++ chord.quality ++ "/" ++ show chord.fit
+
+parse_row : Text → Maybe (List Int)
+parse_row row = traverse parsePositive (words row)
+
+answer : Text → Text
+answer row = case parse_row row of
+  Just (low :: weights) ⇒
+    if low < 12 && length weights ≟ 12 && all (<= 1000) weights
+      then unwords (map encode (readings low weights))
+      else "invalid"
+  _ ⇒ "invalid"
+
+||| Read the finite batch supplied by the score adapter until end of input.
+covering
+main : IO ()
+main = do
+  row ← getLine
+  if row ≟ "" then pure () else do
+    putStrLn (answer row)
+    main

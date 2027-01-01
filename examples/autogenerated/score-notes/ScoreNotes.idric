@@ -1,0 +1,14 @@
+module ScoreNotes
+
+import Data.String
+
+%default total
+
+together : List Text → Text
+together = joinBy "+"
+
+quarter : Text → List (List Text) → Text
+quarter index attacks = index ++ "  " ++ joinBy " · " (map together attacks)
+
+main : IO ()
+main = putStrLn (quarter "1" [["C4", "E4"], ["G4"], ["D5", "D5"]])
