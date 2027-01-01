@@ -1,5 +1,9 @@
 # Leipzig for Android
 
+[Leipzig Harmony](harmony.md) is a separate grayscale preview with
+automatic chord suggestions and playing cues across all 109 scores.
+The original hand-marked reading below remains the comparison for BWV 846.
+
 Open **Prelude in C major, BWV 846**. Read the chord at the left and play
 the keys at the right. **Tap a bar to unfold its notes in groups of four.**
 Tap it again to fold it up. **Guide** explains the colors and **109 pieces**
