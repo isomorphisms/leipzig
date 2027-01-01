@@ -6,8 +6,8 @@ The original hand-marked reading below remains the comparison for BWV 846.
 
 Open **Prelude in C major, BWV 846**. Read the chord at the left and play
 the keys at the right. **Tap a bar to unfold its notes in groups of four.**
-Tap it again to fold it up. **Guide** explains the colors and **109 pieces**
-opens the rest of the collection. Use Back to return to your place.
+Tap it again to fold it up. **Guide** explains the colors and **Library**
+opens the Bach and jazz collections. Use Back to return to your place.
 
 ## What fits in a glance
 
@@ -46,8 +46,28 @@ counts quarter notes from 1. A dot separates successive attacks. A plus
 joins simultaneous pitches across tracks, including doublings. Black keys
 use sharps. Empty quarters are skipped. The view leaves out note lengths,
 precise within-quarter timing, fingering, dynamics and voice assignments.
-The hand-written chord analysis covers BWV 846 only. This version is an
-offline visual reader. It has no playback, permissions or network access.
+The hand-written chord analysis covers BWV 846 only. This version reads scores offline and requests no permissions.
+
+## Jazz solos
+
+Open **Library → Davis & Coltrane**. The [39 Weimar entries](../jazz/)
+identify the player, instrument, recording, track position and published
+note count. The web link opens in an external browser. Leipzig itself
+uses no network permission.
+
+To include local notes in a private build, append the absolute path of
+a folder of supplied MIDI files to the build command below. Name each
+file `solo<ID>.mid` or `solo<ID>.midi` using the [Weimar ID](../jazz/solos.tsv).
+For example, `solo323.mid` selects Davis’s *So What* and `solo233.mid`
+selects Coltrane’s. A subset works. Omit the argument for a catalogue-only
+jazz section. Keep the input folder and any private build outside the repo.
+
+The build accepts standard format 0 or 1 MIDI with ticks per quarter note.
+An empty folder, unknown MIDI filename, duplicate ID, invalid SMF or
+wrong note count stops generation. The count checks for mixups but cannot
+prove which solo is in a file. A **Notes** label means the supplied note
+starts are readable offline. The reader omits precise timing, durations
+and accompaniment. There is no jazz audio or on-device file picker.
 
 ## Build a test APK
 
@@ -83,7 +103,7 @@ The signer is public and suitable only for testing.
 
 ## Checks
 
-From this directory, `python3 -B -m unittest test_score_notes test_pages`
+From this directory, `python3 -B -m unittest test_score_notes test_pages test_jazz`
 tests the score and layout generation without Android. The build also
 inspects the DEX, reopens the linked resources, compares all 109 note
 pages, checks the navigation range and verifies the signed package.

@@ -125,6 +125,13 @@ def wrap_chords(line):
     return line.replace("+", "+\u200b")
 
 
+def note_blocks(lines):
+    # Bound layout inflation and per-view height on narrow screens.
+    for start in range(0, len(lines), 16):
+        chunk = "\n".join(wrap_chords(line) for line in lines[start:start + 16])
+        yield label(chunk, 17, gap=14, spacing=6)
+
+
 def layout(row, lines):
     pieces = [
         '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/LeipzigPage">',
@@ -139,10 +146,7 @@ def layout(row, lines):
               "Read note starts in order. Exact timing and note lengths are omitted.",
               14, "#4B5756", 14),
     ]
-    # Bound layout inflation and per-view height on narrow screens.
-    for start in range(0, len(lines), 16):
-        chunk = "\n".join(wrap_chords(line) for line in lines[start:start + 16])
-        pieces.append(label(chunk, 17, gap=14, spacing=6))
+    pieces.extend(note_blocks(lines))
     pieces += [
         label(row["edition"] + "\n" + row["origin"] + " · " + row["credit"], 14, "#4B5756"),
         '    </LinearLayout>',

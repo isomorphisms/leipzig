@@ -41,3 +41,17 @@ in bar 33, narrow-screen wrapping and scroll position after Back. Open
 bars 16 and 17 together, then close just one. Open a fugue in the library
 and check that all simultaneous notes remain legible. No device or
 emulator result has been recorded.
+
+## Jazz catalogue and optional local scores
+
+The existing Idriç activity dispatches a named view to the layout of the same
+name. The jazz index and individual pages use this same contract. Their names
+sort between `guide` and `library`, inside the existing checked layout range.
+
+On the build host each Weimar solo ID selects one metadata row and optionally
+one local SMF. The input is an explicit directory or no directory. A present
+file has to match the ID and published number of attacks. This catches many
+mixups but cannot establish the identity of a performance. A missing file
+produces a labelled catalogue entry. Only supplied inputs yield note groups.
+The host adapter in [score-notes](../score-notes/attempt.md) already implements
+the required SMF decoding and grouping. No new phone-side decoder is needed.

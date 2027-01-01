@@ -1,4 +1,8 @@
-# Leipzig · Bach in MIDI
+# Leipzig
+
+[**Miles Davis and John Coltrane**](jazz/) · 39 solo listings with recording times and links to Weimar. Jazz MIDI files are supplied separately.
+
+## Bach in MIDI
 
 **109 MIDI files** covering **78 BWV numbers**. At the tempos in the files, the collection runs for about 4 hours 12 minutes. Choose a title to download its MIDI. The source column links to the score.
 

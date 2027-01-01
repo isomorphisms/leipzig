@@ -17,12 +17,16 @@ class Pages(unittest.TestCase):
         page, strings = prelude(entries)
         cls.bars = read_bars(entries[0])
         cls.prelude = xml.fromstring(page)
-        cls.library = xml.fromstring(library(entries))
+        cls.library = xml.fromstring(library(entries, include_jazz=True))
+        cls.harmony = xml.fromstring(library(entries))
         cls.strings = {element.get("name"): element for element in xml.fromstring(strings)}
 
     def test_catalogue(self):
         buttons = [element.get(ANDROID + "id") for element in self.library.iter("Button")]
-        self.assertEqual(buttons, ["@+id/back"] + [f"@+id/score_{i:03}" for i in range(109)])
+        scores = [f"@+id/score_{i:03}" for i in range(109)]
+        self.assertEqual(buttons, ["@+id/back", "@+id/jazz"] + scores)
+        harmony = [element.get(ANDROID + "id") for element in self.harmony.iter("Button")]
+        self.assertEqual(harmony, ["@+id/back"] + scores)
 
     def test_each_bar_owns_its_detail(self):
         bars = [row for row in self.prelude.iter() if row.get(ANDROID + "id") == "@+id/bar"]

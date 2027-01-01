@@ -7,7 +7,7 @@ from shutil import copytree
 from sys import argv
 from xml.sax.saxutils import quoteattr
 
-from score_notes import CATALOGUE, checked_attacks, generate
+from score_notes import CATALOGUE, checked_attacks, generate, note_blocks, quarters, read_smf
 
 HERE = Path(__file__).resolve().parent
 INK = {degree: color for group, color in [
@@ -102,10 +102,81 @@ def button(name, title, style="Tap"):
     return f'<Button style="@style/{style}" android:id="@+id/{name}" android:text={quoteattr(title.replace(chr(39), "’"))}/>'
 
 
-def library(entries):
-    nav = button("back", "‹  Back") + line("Bach", "Line.Brand")
-    body = [line(f"{len(entries)} pieces", "Line.Title"),
-            line("Open a piece to read the notes in playing order. The Prelude in C also has a chord view on the opening page.")]
+def supplied_solos(directory, known):
+    if directory is None:
+        return {}
+    files = {}
+    for path in directory.iterdir():
+        if path.suffix.lower() not in (".mid", ".midi"):
+            continue
+        match = re.fullmatch(r"solo([0-9]+)", path.stem, re.I)
+        if not match or match[1] not in known or not path.is_file():
+            raise ValueError(f"{path.name}: expected a known Weimar ID such as solo323.mid")
+        if match[1] in files:
+            raise ValueError(f"{path.name}: duplicate solo {match[1]}")
+        files[match[1]] = path
+    if not files:
+        raise ValueError("no solo MIDI files in the supplied directory")
+    return files
+
+
+def jazz_pages(directory=None):
+    with (HERE.parent / "jazz/solos.tsv").open(encoding="utf-8") as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+    ids = {row["solo_id"] for row in rows}
+    expected = {str(i) for i in (*range(215, 235), *range(309, 328))}
+    if len(rows) != len(expected) or ids != expected:
+        raise ValueError("missing, duplicate or unexpected Weimar solo ID")
+    files = supplied_solos(directory, ids)
+    back = button("back", "‹  Back")
+    index = [line("Davis & Coltrane", "Line.Title"),
+             line(f"39 solos  ·  Notes for {len(files)}" if files
+                  else "39 solos  ·  Catalogue only", "Line.Small"),
+             line("Choose a solo for the album, time in the track and Weimar link.")]
+    pages = {}
+    previous = None
+    for row in rows:
+        solo, player, title = row["solo_id"], row["performer"], row["title"]
+        name = f"jazz_{solo}"
+        if player != previous:
+            index.append(line(player, "Line.Section"))
+            previous = player
+        suffix = " · Notes" if solo in files else ""
+        index.append(button(name, f"{title} · {row['year']}{suffix}", "Tap.Piece"))
+        index.append('<View style="@style/Rule"/>')
+        notes = int(row["notes"])
+        body = [line(title, "Line.Title"), line(f"{player} · {row['instrument']}"),
+                line("Recording", "Line.Section"), line(f"{row['album']} · {row['year']}"),
+                line(f"{row['position']} · {notes:,} notes"),
+                line(f"Weimar Jazz Database · {solo}", "Line.Section"),
+                f'<TextView style="@style/Line.Small" android:autoLink="web" '
+                f'android:minHeight="48dp" android:gravity="center_vertical" '
+                f'android:text={quoteattr(row["source"])}/>']
+        if solo in files:
+            _, ppqn, attacks = read_smf(files[solo].read_bytes())
+            if len(attacks) != notes:
+                raise ValueError(f"solo {solo}: expected {notes} note starts, got {len(attacks)}")
+            body += [line("Notes", "Line.Section"),
+                     line("Numbers count quarters in the MIDI. A dot separates note starts. "
+                          "A plus joins simultaneous notes. C4 is middle C.", "Line.Small")]
+            body.extend(note_blocks(list(quarters(ppqn, attacks))))
+        else:
+            body.append(line("This build has no MIDI for this solo.", "Line.Small"))
+        pages[name] = page(back + line("Jazz", "Line.Brand"), "\n".join(body))
+    pages["jazz"] = page(back + line("Jazz", "Line.Brand"), "\n".join(index))
+    return pages
+
+
+def library(entries, *, include_jazz=False):
+    # The separate Harmony preview builds only the Bach layouts.
+    nav = button("back", "‹  Back") + line("Library" if include_jazz else "Bach", "Line.Brand")
+    body = []
+    if include_jazz:
+        body += [button("jazz", "Davis & Coltrane · 39 solos ›", "Tap.Piece"),
+                 '<View style="@style/Rule"/>']
+    prefix = "Bach · " if include_jazz else ""
+    body += [line(f"{prefix}{len(entries)} pieces", "Line.Title"),
+             line("Open a piece to read the notes in playing order. The Prelude in C also has a chord view on the opening page.")]
     previous = None
     for index, entry in enumerate(entries):
         group = entry["collection"]
@@ -152,7 +223,7 @@ def detail(number, run):
 
 def prelude(entries):
     sections = {int(start): (name, tip) for start, name, tip in table("bach-groups.tsv")}
-    nav = line("Leipzig", "Line.Brand") + button("library", "109 pieces") + button("guide", "Guide")
+    nav = line("Leipzig", "Line.Brand") + button("library", "Library") + button("guide", "Guide")
     body = [line("J. S. BACH  ·  BWV 846  ·  1 = C", "Line.Small"),
             line("Prelude in C major", "Line.Title"),
             line("Climb five notes. Replay the top three. Do that twice per bar. Hold the low pair."),
@@ -196,16 +267,19 @@ def prelude(entries):
     return page(nav, "\n".join(body)), "<resources>\n" + values + "\n</resources>\n"
 
 
-def build(destination):
+def build(destination, solos=None):
+    jazz = jazz_pages(solos)
     entries = list(csv.DictReader(CATALOGUE.read_text(encoding="utf-8").splitlines(), delimiter="\t"))
     main, strings = prelude(entries)
     copytree(HERE / "res", destination)
     count, attacks = generate(destination)
-    for name, content in [("layout/prelude", main), ("layout/library", library(entries)),
+    for name, content in jazz.items():
+        (destination / "layout" / f"{name}.xml").write_text(content, encoding="utf-8")
+    for name, content in [("layout/prelude", main), ("layout/library", library(entries, include_jazz=True)),
                           ("layout/guide", guide()), ("values/pitches", strings)]:
         (destination / f"{name}.xml").write_text(content, encoding="utf-8")
     print(f"{count} scores, {attacks} starts. BWV 846 matches all 549 attacks in 35 bars.")
 
 
 if __name__ == "__main__":
-    build(Path(argv[1]))
+    build(*map(Path, argv[1:]))

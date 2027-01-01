@@ -28,7 +28,8 @@ with ZipFile(apk) as package:
 table = dump("resources")
 resources = {name: int(num, 16) for num, name in re.findall(r"resource (0x[0-9a-f]+) (\S+)", table)}
 scores = [f"score_{i:03}" for i in range(109)]
-pages = ["guide", "library", "prelude"] + scores
+jazz = ["jazz"] + [f"jazz_{i}" for i in (*range(215, 235), *range(309, 328))]
+pages = ["guide", *jazz, "library", "prelude"] + scores
 first = resources["layout/guide"]
 for index, name in enumerate(pages):
     require(resources[f"layout/{name}"] == first + index, f"layout bounds changed at {name}")
@@ -46,8 +47,11 @@ for name in pages + ["score_bar"]:
                     for element in elements.iter() if element.get(android + "id")]
     actual_ids = [int(value, 16) for value in re.findall(r":id\(0x010100d0\)=@(0x[0-9a-f]+)", packaged)]
     require(actual_ids == expected_ids, f"view IDs differ for {name}")
-    if name in scores:
-        expected = [element.get(android + "text").replace(r"\n", "\n") for element in elements.iter("TextView")]
+    if name.startswith("jazz_"):
+        require("autoLink(0x010100b0)=0x00000001" in packaged, f"missing web link in {name}")
+    if name in scores or name in jazz:
+        expected = [element.get(android + "text").replace(r"\n", "\n")
+                    for element in elements.iter() if element.get(android + "text") is not None]
         actual = re.findall(r':text\(0x0101014f\)="(.*?)" \(Raw: ', packaged, re.S)
         # xmltree indents wrapped attribute values at the depth of the TextView.
         actual = [text.replace("\n" + " " * 16, "\n") for text in actual]
