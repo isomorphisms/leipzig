@@ -12,6 +12,14 @@
 * [BWV 779, Invention in F major](https://raw.githubusercontent.com/isomorphisms/leipzig/main/bach/inventions/bwv779-invention.mid) — Follow the opening idea from one hand to the other.
 * [BWV 1007, Prelude in G major](https://raw.githubusercontent.com/isomorphisms/leipzig/main/bach/cello/bwv1007-01-prelude.mid) — Listen for the chords a single cello suggests by moving between registers.
 
+## You’re Everything · Chick Corea
+
+[Watch Georg Vogel play](https://www.youtube.com/watch?v=upbwQPeGm0Q) · [Follow Stephen Weigel’s transcription](https://www.youtube.com/watch?v=kxYYD8QAnC4) · [Tolgahan Çoğulu’s Short](https://www.youtube.com/shorts/IPMe_ltgpfM)
+
+Vogel plays the [Basel Clavemusicum Omnitonum](https://www.projektstudio31.com/the-clavemusicum-omnitonum/), a harpsichord with 31 keys per octave. In the 31-step tuning Weigel uses for his transcription, D♯ and E♭ are one step apart. They share a key on a standard piano.
+
+These videos are external. The MIDI collection and offline reader do not include this piece.
+
 ## The Well-Tempered Clavier, Book I
 
 | BWV | MIDI | Time | Source |
