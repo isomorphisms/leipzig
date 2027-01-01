@@ -9,7 +9,8 @@ from xml.sax.saxutils import quoteattr
 
 from digits import atlas
 from harmony import catalogue
-from pages import button, guide, HERE, library, line, page, prelude
+from contour import engrave as engrave_chords
+from pages import read_bars, table, button, guide, HERE, library, line, page, prelude
 from rhythm import engrave, scale, MINOR, WIDTH
 from score_notes import CATALOGUE, CATALOGUE_SHA256, NOTE_ONS, SCORES, checked_events, pitch_name
 from strip import render
@@ -183,7 +184,10 @@ def generate(destination, renderer):
     with (destination / "framebuffer.tsv").open("w", encoding="ascii") as record:
         for digest, name in generated.items():
             record.write(f"{name}\t{digest}\n")
-    chords, strings = prelude(rows)
+    bars = read_bars(rows[0])
+    chords, strings = prelude(rows, bars)
+    starts = [int(row[0]) for row in table("bach-groups.tsv")]
+    engrave_chords(bars, starts, destination / "engraver/contour", images)
     for name, content in [("layout/prelude", chords), ("layout/library", library(rows)),
                           ("layout/opening", opening(sample)), ("layout/guide", guide()),
                           ("values/pitches", strings)]:

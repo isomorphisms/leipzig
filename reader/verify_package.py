@@ -11,6 +11,8 @@ from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from audit_intervals import audit
+
 aapt, apk, output = sys.argv[1:]
 root = Path(output)
 android = "{http://schemas.android.com/apk/res/android}"
@@ -50,7 +52,9 @@ for index, name in enumerate(pages + ["score_bar"]):
 require(table.count('0x0101026f="onClick"') >= 2, "missing click handlers")
 require("uses-permission" not in dump("permissions"), "unexpected permission")
 require(table.count("font;fgcolor=") >= 549, "missing foreground spans")
-require("versionCode='3' versionName='0.3'" in dump("badging"), "not the 0.3 test build")
+badging = dump("badging")
+require("package: name='org.isomorphisms.leipzig.rhythm' versionCode='6' versionName='0.6'" in badging
+        and "application-label:'Leipzig Rhythm'" in badging, "unexpected Rhythm test identity")
 actions = {
     "opening": {"library", "practice", "score_000", "score_004", "score_030", "score_033"},
     "practice": {"back", "prelude"},
@@ -88,12 +92,15 @@ def check_page(name):
     for panel in panels:
         require(panel.get("style") == "@style/Roll" and
                 sum(item.get(android+"id") == "@+id/detail" for item in panel) == 1, f"broken details in {name}")
-    if name not in scores and name != "opening":
+    if name not in scores and name not in ("opening", "prelude"):
         return []
     images = [item.get(android+"src").removeprefix("@") for item in elements.iter("ImageView")]
     refs = [int(v, 16) for v in re.findall(r":src\(0x[0-9a-f]+\)=@(0x[0-9a-f]+)", packaged)]
     require(len(panels) == len(images) > 0 and refs == [resources[x] for x in images],
             f"wrong strip references in {name}")
+    if name == "prelude":
+        require(images == [f"drawable/figure_{i:02}" for i in range(1, 36)], "wrong Prelude contours")
+        return images
     expected = [p.find("TextView[@{http://schemas.android.com/apk/res/android}id='@+id/detail']")
                 for p in panels]
     expected = [t.get(android+"text").replace(r"\n", "\n") for t in expected]
@@ -108,6 +115,14 @@ with ThreadPoolExecutor(max_workers=4) as workers:
 images = [image for name in scores for image in linked[name]]
 require(len(images) == 6434 and linked["opening"] == ["drawable/b033_0025_1"], "strip count or featured bar")
 with ZipFile(apk) as package:
+    contours = {Path(path).stem: path for path in package.namelist() if path.endswith(".png")}
+    require(set(contours) == {name.split("/")[1] for name in linked["prelude"]}, "Prelude figures differ")
+    for filename, path in contours.items():
+        source = root / "res/drawable-nodpi" / (filename + ".png")
+        with Image.open(source) as original, Image.open(BytesIO(package.read(path))) as linked_image:
+            require(original.size == linked_image.size and
+                    original.convert("RGBA").tobytes() == linked_image.convert("RGBA").tobytes(),
+                    f"changed Prelude pixels in {path}")
     drawings = {Path(path).stem: path for path in package.namelist() if path.endswith(".webp")}
     require(set(drawings) == {name.split("/")[1] for name in images}, "unreferenced or missing bitmaps")
     raw = dict(row.split("\t") for row in (root/"framebuffer.tsv").read_text().splitlines())
@@ -122,4 +137,5 @@ with ZipFile(apk) as package:
             plane = red.tobytes()
             require(plane == green.tobytes() == blue.tobytes() and sha256(plane).hexdigest() == raw[filename],
                     f"changed gray pixels in {path}")
+audit(root)
 print(f"Verified {len(scores)} linked pages, {len(images)} strips, their tick intervals, tap targets and DEX.")

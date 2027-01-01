@@ -19,10 +19,15 @@ async function checkNotation(page){
  assert.equal(await page.textContent('#barText'),'Bar 2')
  await page.tap('#prev')
  assert.equal(await page.textContent('#barText'),'Bar 1')
+ await page.tap('#pre')
+ assert.match(await page.textContent('#tip'),/1 3 · 5 1 3 · 5 1 3 twice/)
+ await page.locator('#music [data-onset="2"] .octave').tap()
+ assert.match(await page.textContent('#tip'),/G4.+Degree 5/)
  const issues=await page.evaluate(()=>{
   const errors=[]
   for(const score of [784,846]){
    switchWork(score)
+   const centres=new Map()
    for(let b=1;b<=pieces[score].last;b++){
     for(const letters of [false,true]){
      $('letters').checked=letters
@@ -31,7 +36,7 @@ async function checkNotation(page){
      const digits=()=>[...document.querySelectorAll('#music .digit')]
      const expected=notes.filter(n=>n.work===score && n.bar===b)
      if(digits().length!==expected.length)throw Error('missing notes')
-     const rows=[],area=$('music').getBoundingClientRect()
+     const rows=[],area=$('music').getBoundingClientRect(),limits=[]
      digits().forEach((e,i)=>{
       const n=expected[i],box=e.getBoundingClientRect(),prior=rows[n.row]
       if(+e.parentNode.dataset.note!==n.id || e.textContent!==(letters?n.name[0]:String(n.deg))
@@ -39,6 +44,31 @@ async function checkNotation(page){
        || (prior && prior.right>box.left+.01) || box.left<area.left || box.right>area.right)
        errors.push([score,b,n.name,letters])
       rows[n.row]=box
+      const group=e.parentNode,octave=group.querySelector('.octave')
+      if(!octave || octave.textContent!==n.name.slice(-1) || getComputedStyle(octave).fill!=='rgb(102, 102, 102)')
+       errors.push([score,b,n.name,'octave'])
+      const light=group.querySelector('.light').getBBox()
+      const centre=light.y+light.height/2
+      // A voice keeps a single pitch scale across bars and durations.
+      // The closing chord of the Prelude uses five separate rows.
+      const key=[n.row,letters,score===846&&b===35].join('/')
+      const priorPitch=centres.get(key)
+      if(priorPitch){
+       const delta=centre-priorPitch.centre
+       if(priorPitch.pitch===n.pitch ? Math.abs(delta)>.01 : delta*(n.pitch-priorPitch.pitch)>=0)
+        errors.push([score,b,n.name,'pitch motion'])
+      }
+      centres.set(key,{pitch:n.pitch,centre})
+      const hold=group.querySelector('line'),mark=group.querySelector('g')
+      const top=mark?mark.getBoundingClientRect().top:group.querySelector('.light').getBoundingClientRect().top
+      const bottom=octave.getBoundingClientRect().bottom
+      if(hold && hold.getBoundingClientRect().top<bottom)errors.push([score,b,n.name,'hold line'])
+      const limitsHere=limits[n.row]??=[Infinity,-Infinity]
+      limitsHere[0]=Math.min(limitsHere[0],top)
+      limitsHere[1]=Math.max(limitsHere[1],hold?hold.getBoundingClientRect().bottom:bottom)
+     })
+     limits.forEach(([top,bottom],row)=>{
+      if((row&&limits[row-1][1]>=top)||top<area.top||bottom>area.bottom)errors.push([score,b,row,'voice overlap'])
      })
      $('contrast').value=0
      draw()

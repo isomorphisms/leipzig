@@ -40,7 +40,7 @@ function describe(b){
  }
  if(b===35)return 'Play all five notes together and hold the chord for four beats.'
  if(b>=33)return 'Hold the bottom two notes through the bar. The upper run fills the remaining fourteen sixteenths.'
- if(b===1)return 'Start C, then E a sixteenth later. Hold both through the two G–C–E figures. Start again on beat 3.'
+ if(b===1)return 'Play <strong>1 3 · 5 1 3 · 5 1 3</strong> twice. Hold the first C and E through both G–C–E groups. Start again on beat 3.'
  return 'Keep the lower pair down while the upper three notes repeat. Restart the figure on beat 3.'
 }
 function draw(){

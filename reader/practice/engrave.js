@@ -28,17 +28,26 @@ function labelDuration(d){
 function renderBar(all,work,bar,{letters=false,register=false,spans=false,amount=1,guides=true}={}){
  const invention=work===784, ending=!invention && bar===35
  const labels=invention?['Right','Left']:ending?['High','','','','Low']:['Run','Hold','Bass']
- const rows=labels.length
  const notes=all.filter(n=>n.work===work&&n.bar===bar)
  const carry=all.filter(n=>n.work===work&&n.bar===bar-1&&n.t+n.d>16)
- const baseline=[],pixels=notes.map(n=>durationSize(n.d,amount,letters))
+ // Keep a pitch at the same height in each voice across bars. Position
+ // the centre of the ink so a longer note grows above and below it.
+ const pitchY=n=>-2.25*n.pitch
+ const fermataNote=n=>invention&&n.bar===25&&n.d>=4
+ const bounds=labels.map(()=>({top:Infinity,bottom:-Infinity}))
+ for(const n of all){
+  if(n.work!==work || (!invention && (n.bar===35)!==ending))continue
+  const row=bounds[n.row],halfInk=durationSize(n.d,amount,letters)*.37
+  row.top=Math.min(row.top,pitchY(n)-halfInk-(n.mark?32:0)-(fermataNote(n)?32:0))
+  row.bottom=Math.max(row.bottom,pitchY(n)+halfInk)
+ }
+ const baseline=[],labelY=[]
  const after=register?33:11
  let height=guides?40:8
- for(let row=0;row<rows;row++){
-  const tops=notes.map((n,i)=>n.row===row?Math.ceil(pixels[i]*.74)+(n.mark?28:0)+(invention&&bar===25&&n.d>=4?32:0):0)
-  height+=Math.max(46,...tops)
-  baseline.push(height)
-  height+=after+(spans?13:0)+(row+1===rows?7:15)
+ for(const {top,bottom} of bounds){
+  baseline.push(height-top)
+  labelY.push(height+(bottom-top)/2+8)
+  height+=Math.ceil(bottom-top)+after+(spans?13:0)+12
  }
  const edge=x(0)-step/2
  let body=''
@@ -48,27 +57,30 @@ function renderBar(all,work,bar,{letters=false,register=false,spans=false,amount
    body+=line(a+16,15,a+step*4-32,15,rule,1.9)+textAt(a,22,21,String(beat+1),muted,400)
   }
  }
- labels.forEach((l,i)=>body+=textAt(1,baseline[i]-5,22,l,muted,700,'start'))
+ labels.forEach((l,i)=>body+=textAt(1,labelY[i],22,l,muted,700,'start'))
  for(const c of carry){
-  const cy=baseline[c.row]-14;
+  const cy=baseline[c.row]+pitchY(c)
   body+=line(edge,cy,edge+step*(c.t+c.d-16)-3,cy,black,4,'stroke-linecap="round"')
  }
- for(const [index,n] of notes.entries()){
-  const cx=x(n.t),cy=baseline[n.row],size=pixels[index],color=black, symbol=letters?n.name[0]:n.deg
+ for(const n of notes){
+  const size=durationSize(n.d,amount,letters),cx=x(n.t),centre=baseline[n.row]+pitchY(n)
+  const cy=centre+size*.37
+  const color=black, symbol=letters?n.name[0]:n.deg
   const squeezed=letters&&n.d>1&&notes.some(p=>p.row===n.row&&p.t===n.t-1)
   const fit=squeezed?' transform="translate('+cx+' 0) scale(.80 1) translate('+(-cx)+' 0)"':''
-  const ft=invention&&bar===25&&n.d>=4
+  const ft=fermataNote(n)
   const desc=n.name+' · '+labelDuration(n.d)+(ft?' · fermata':'')
   body+='<g data-note="'+n.id+'" data-onset="'+n.t+'" data-row="'+n.row+'"><title>'+desc+'</title>'
   if(spans&&n.d>1){
    const y=cy+after+2
    body+=line(edge+step*n.t+4,y,edge+step*Math.min(16,n.t+n.d)-4,y,color,4,'stroke-linecap="round"')
   }
-  body+='<rect class="light" x="'+(cx-Math.max(17,size*(squeezed ? .27 : .37)))+'" y="'+(cy-size*.76-4)+'" width="'+Math.max(34,size*(squeezed ? .54 : .74))+'" height="'+(size*.76+9)+'" rx="6" fill="transparent"/>'
+  const hitHeight=size*.76+9
+  body+='<rect class="light" x="'+(cx-Math.max(17,size*(squeezed ? .27 : .37)))+'" y="'+(centre-hitHeight/2)+'" width="'+Math.max(34,size*(squeezed ? .54 : .74))+'" height="'+hitHeight+'" rx="6" fill="transparent"/>'
   body+=textAt(cx,cy,size,symbol,color,700,'middle','class="digit"'+fit)
   if(n.mark)body+=accidental(n.mark,cx,cy-size*.73-15,color,Math.min(1.18,size/43))
   if(ft)body+=fermata(cx,cy-size*.72-16)
-  if(register)body+=textAt(cx,cy+26,23,n.name.slice(-1),muted,400)
+  if(register)body+=textAt(cx,cy+26,23,n.name.slice(-1),muted,400,'middle','class="octave"')
   body+='</g>'
  }
  body+='<line pointer-events="none" class="cursor" x1="0" x2="0" y1="31" y2="'+(height-4)+'" stroke="'+muted+'" opacity="0" stroke-width="2"/>'

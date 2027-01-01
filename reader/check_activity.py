@@ -17,7 +17,7 @@ if not __debug__ or len(sys.argv) != 3:
 
 dex = Path(sys.argv[1]).read_bytes()
 table_text = Path(sys.argv[2]).read_text(encoding="utf-8")
-package = "org.isomorphisms.leipzig"
+package = "org.isomorphisms.leipzig.rhythm"
 assert f"Package name={package} id=" in table_text
 resources = {"id": {}, "layout": {}}
 for key, kind, name in re.findall(r"^\s*resource (0x[\da-fA-F]+) (id|layout)/(\w+)\b", table_text, re.M):

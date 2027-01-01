@@ -1,0 +1,3 @@
+contour depends on contour.c Ikefile
+    "$[ENV.ICK_CC]" -std=c11 -fPIE -Wall -Wextra -Werror -O2 -I "$[ENV.ROUGH]/src" -I "$[ENV.ROUGH]/subpixel/include" -c contour.c "$[ENV.ROUGH]/subpixel/examples/font_5x7.c" "$[ENV.ROUGH]/subpixel/src/font.c" "$[ENV.ROUGH]/subpixel/src/curve_patch.c" "$[ENV.ROUGH]/subpixel/src/curve_patch_5x5.c" "$[ENV.ROUGH]/subpixel/src/coverage_plane.c" "$[ENV.ROUGH]/subpixel/src/path.c" "$[ENV.ROUGH]/src/subpixel_framebuffer.c"
+    "$[ENV.HOST_LINKER]" contour.o font_5x7.o font.o curve_patch.o curve_patch_5x5.o coverage_plane.o path.o subpixel_framebuffer.o -lm -o contour

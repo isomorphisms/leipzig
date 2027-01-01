@@ -60,7 +60,7 @@ visibility : View → PrimIO Int32
 set_visibility : View → Int32 → PrimIO ()
 
 application : Text
-application = "org.isomorphisms.leipzig"
+application = "org.isomorphisms.leipzig.rhythm"
 
 layout_number : Resources → Text → IO Int32
 layout_number resources name = primIO (resource_number resources name "layout" application)

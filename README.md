@@ -8,7 +8,7 @@
 
 ## Read at the piano
 
-The [Leipzig Android reader](reader/README.md) opens on bar 25 of
+The [Leipzig Rhythm Android reader](reader/README.md) opens on bar 25 of
 BWV 784. Two As start together. The low A lasts eight times as long as
 the one above it. Follow the size of the digits and the lines beneath
 them. **109 pieces** opens the full collection with note lengths, rests
