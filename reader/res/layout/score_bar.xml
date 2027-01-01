@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/Across.Nav">
+    <Button style="@style/Tap" android:id="@+id/back" android:text="‹  Back"/>
+    <TextView style="@style/Line.Brand" android:gravity="end" android:paddingRight="8dp" android:text="Leipzig   /   Notes"/>
+</LinearLayout>

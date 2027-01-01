@@ -6,6 +6,14 @@
 
 [Book I](#the-well-tempered-clavier-book-i) · [Book II](#the-well-tempered-clavier-book-ii) · [Inventions](#two-part-inventions) · [Keyboard](#other-keyboard-music) · [Counterpoint](#the-musical-offering-and-the-art-of-fugue) · [Cello](#cello-suites) · [Chorales](#chorales-and-songs) · [Organ](#organ-music)
 
+## Read at the piano
+
+The [Leipzig Android reader](reader/README.md) opens Bach’s first prelude
+as a sequence of chords and runs. Read the five starting keys, replay the
+top three and repeat. Tap any bar for the individual notes. The library
+also shows all 109 pieces in playing order, with simultaneous notes joined
+by a plus sign.
+
 ## Three pieces to try
 
 * [BWV 846, Prelude in C major](https://raw.githubusercontent.com/isomorphisms/leipzig/main/bach/wtc-1/bwv846-prelude.mid) — Listen for the low pair of notes under the running figure. The same pattern carries the first 32 bars.
