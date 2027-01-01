@@ -1,7 +1,7 @@
 #!/usr/bin/env grease
 set -eu -o pipefail
-if (len(ARGV) !== 8) {
-  echo 'usage: grease reader/build.grease GREASE DEX_COMPILER DEX_READER APK_PRODUCER SDK PUBLIC_TEST_KEY REPOSITORY NEW_OUTPUT' >&2
+if (len(ARGV) !== 8 and len(ARGV) !== 9) {
+  echo 'usage: grease reader/build.grease GREASE DEX_COMPILER DEX_READER APK_PRODUCER SDK PUBLIC_TEST_KEY REPOSITORY NEW_OUTPUT [SOLO_DIRECTORY]' >&2
   exit 2
 }
 var grease = ARGV[0]
@@ -24,8 +24,12 @@ echo "befca8a3cad855e070a2fbf4d55896cfef99493944f4fd88ec7a24be40a31f01  $produce
 echo "d83f7a36a205e49b4c755f37d27a0ded02779acc0da82a22e19d458dc6e5a89a  $signer" | sha256sum -c -
 mkdir -p "$out"
 cd "$reader"
-python3 -B -m unittest test_score_notes test_pages
-python3 -B pages.py "$out/res"
+python3 -B -m unittest test_score_notes test_pages test_jazz
+if (len(ARGV) === 9) {
+  python3 -B pages.py "$out/res" "$[ARGV[8]]"
+} else {
+  python3 -B pages.py "$out/res"
+}
 "$compiler" --cg dex --source-dir "$source" --build-dir "$out/build" \
   --output-dir "$out" "$source/Leipzig.idric" -o classes
 test -s "$out/classes.dex"
