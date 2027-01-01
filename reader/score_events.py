@@ -17,6 +17,21 @@ class Note(NamedTuple):
     track: int
     channel: int
 
+    @property
+    def duration(self) -> int:
+        """Key-down length in the source file's ticks."""
+        return self.end - self.start
+
+    @property
+    def octave(self) -> int:
+        """Scientific pitch register, with middle C (MIDI 60) in octave 4."""
+        return self.pitch // 12 - 1
+
+    @property
+    def voice(self) -> tuple[int, int]:
+        """Zero-based source stream. A stream may itself be polyphonic."""
+        return self.track, self.channel
+
 
 class Events(NamedTuple):
     ppqn: int

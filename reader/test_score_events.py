@@ -6,7 +6,7 @@ import struct
 import unittest
 
 from score_events import Note, read_events
-from score_notes import CATALOGUE, CATALOGUE_SHA256, checked_attacks
+from score_notes import CATALOGUE, CATALOGUE_SHA256, checked_events
 
 
 def smf(*track_hex):
@@ -16,6 +16,10 @@ def smf(*track_hex):
 
 
 class ScoreEvents(unittest.TestCase):
+    def test_register(self):
+        pitches = (0, 59, 60, 72, 127)
+        self.assertEqual([Note(0, 1, p, 0, 0).octave for p in pitches], [-1, 3, 4, 5, 9])
+
     def test_tracks_channels_and_running_status(self):
         # Equal pitches in three separate streams. The longest track ends in silence.
         result = read_events(smf(
@@ -27,6 +31,7 @@ class ScoreEvents(unittest.TestCase):
             Note(0, 32, 60, 0, 0), Note(0, 16, 60, 0, 1),
             Note(0, 8, 60, 1, 0), Note(8, 24, 60, 1, 0),
         ])
+        self.assertEqual([n.voice for n in result.notes], [(0, 0), (0, 1), (1, 0), (1, 0)])
         self.assertEqual((result.meters, result.keys), ([], []))
 
     def test_overlap_and_unrelated_events(self):
@@ -86,8 +91,27 @@ class ScoreEvents(unittest.TestCase):
             with self.subTest(corrupted=corrupted), self.assertRaises(ValueError):
                 read_events(corrupted)
 
+    def test_invention_779_rest_and_answer(self):
+        events = read_events((CATALOGUE.parent / "bach/inventions/bwv779-invention.mid").read_bytes())
+        self.assertEqual(events.ppqn, 384)
+        self.assertEqual(events.notes[0], Note(192, 384, 65, 1, 1))
+        # The second stream enters one bar later, with a longer note at the same onset.
+        answer = next(n for n in events.notes if n.voice == (2, 2))
+        self.assertEqual(answer, Note(1344, 1536, 53, 2, 2))
+        self.assertEqual([n.duration for n in events.notes if n.start == answer.start], [192, 96])
+        self.assertEqual({n.duration for n in events.notes}, {96, 192, 384})
+
+    def test_prelude_849_sustain_and_off_grid_release(self):
+        events = read_events((CATALOGUE.parent / "bach/wtc-1/bwv849-prelude.mid").read_bytes())
+        bass = events.notes[0]
+        self.assertEqual(bass, Note(0, 4608, 49, 2, 1))
+        self.assertEqual(bass.duration, 12 * events.ppqn)
+        # One key releases at the bar line, the other 142 ticks later.
+        self.assertEqual([n for n in events.notes if n.start == 1920], [
+            Note(1920, 2304, 66, 1, 0), Note(1920, 2446, 69, 1, 0),
+        ])
+
     def test_catalogue(self):
-        # checked_attacks verifies each MIDI hash and calls the original read_smf.
         self.assertEqual(hashlib.sha256(CATALOGUE.read_bytes()).hexdigest(), CATALOGUE_SHA256)
         with CATALOGUE.open(encoding="utf-8") as source:
             rows = list(csv.DictReader(source, delimiter="\t"))
@@ -97,11 +121,7 @@ class ScoreEvents(unittest.TestCase):
         for index, row in enumerate(rows):
             with self.subTest(path=row["path"]):
                 data = (CATALOGUE.parent / row["path"]).read_bytes()
-                ppqn, attacks = checked_attacks(row, data)
-                events = read_events(data)
-                self.assertEqual(events.ppqn, ppqn)
-                self.assertEqual(events.tracks, int(row["tracks"]))
-                self.assertEqual([(n.start, n.pitch) for n in events.notes], attacks)
+                events = checked_events(row, data)
                 self.assertTrue(all(0 <= n.start < n.end <= events.end_tick
                                     and 0 <= n.track < events.tracks and 0 <= n.channel < 16
                                     for n in events.notes))

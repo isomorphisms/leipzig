@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/LeipzigPage">
+    <LinearLayout style="@style/Across.Nav">
+        <Button style="@style/Tap" android:id="@+id/back" android:text="‹  Back"/>
+        <TextView style="@style/Line.Brand" android:text="Practice"/>
+        <Button style="@style/Tap" android:id="@+id/prelude" android:text="846 chords"/>
+    </LinearLayout>
+    <android.webkit.WebView android:id="@+id/sheet" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:keepScreenOn="true"
+        android:background="#FAFAFA" />
+</LinearLayout>

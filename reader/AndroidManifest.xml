@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.isomorphisms.leipzig" android:versionCode="1" android:versionName="0.1">
+    package="org.isomorphisms.leipzig" android:versionCode="3" android:versionName="0.3">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <application android:label="Leipzig" android:theme="@style/LeipzigTheme"
         android:icon="@drawable/leipzig" android:allowBackup="false">

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>Leipzig · Bach</title>
+<style>
+@FONT@
+*{box-sizing:border-box;-webkit-tap-highlight-color:rgba(51,51,51,.1)}
+:root{--paper:#fafafa;--ink:#333;--grey:#666;--line:#ccc;color-scheme:light}
+body{max-width:820px;margin:auto;padding:0 14px 24px;background:var(--paper);color:var(--ink);font:16px/1.35 Sheet,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,select,option,input{color:inherit;font:inherit;accent-color:var(--ink);cursor:pointer}
+button,select{background:var(--paper);border:1px solid var(--line);border-radius:6px;font-weight:700;font-size:15px;min-height:44px;padding:6px 11px;touch-action:manipulation}
+button[aria-pressed=true],#play{background:var(--ink);border-color:var(--ink);color:#fff}
+button:disabled{color:#999}
+:focus-visible{outline:2px solid var(--grey);outline-offset:2px}
+.spread,nav,.settings,.checks,.playback,.controls,.heading{display:flex;align-items:center;gap:8px}
+nav{margin:10px 0 13px}
+nav button{padding:7px 15px}
+#home{margin-left:auto;font-size:14px}
+h1{font-size:clamp(23px,6.8vw,34px);font-weight:700;letter-spacing:-.035em;line-height:1.1;margin:0 0 4px}
+p{margin:0}
+#about,#count,.secondary{color:var(--grey);font-size:14px}
+#barText{font-weight:700;font-size:17px}
+#barline{border-top:1px solid var(--line);margin-top:12px;padding:8px 0;justify-content:space-between}
+#barline button{padding:0 10px;min-width:44px;font-size:22px}
+#barline input{min-width:30px;width:23%;flex:1;margin:0;height:38px}
+#barline span{white-space:nowrap}
+svg{display:block;width:100%;height:auto;overflow:visible;font-family:Sheet,Arial,sans-serif}
+#music{position:relative;padding:8px 0 3px}
+svg .lit .light{stroke:#333;stroke-width:2.5}
+svg .light{pointer-events:all}
+#music svg [data-note]{cursor:pointer}
+#preview{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);cursor:pointer}
+#preview svg{margin-top:6px}
+#preview[hidden],#counting[hidden],#failure[hidden]{display:none}
+#previewTitle{display:flex;align-items:center;justify-content:space-between;color:var(--grey);font-size:14px;font-weight:700}
+#previewTitle span:last-child{font-size:13px;font-weight:400}
+#tip{font-size:15px;min-height:42px;margin:9px 0 14px}
+#description{position:relative}
+#counting{position:absolute;inset:0;font-size:14px;background:var(--paper);font-weight:700}
+#play{min-width:82px}
+.playback{justify-content:flex-start;gap:12px;margin:2px 0 7px}
+label{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:15px}
+input[type=checkbox]{height:19px;width:19px;margin:0}
+#tempoLabel{margin-left:auto;color:var(--grey);font-size:14px}
+#bpm{width:77px;color:var(--ink)}
+details{border-top:1px solid var(--line)}
+summary{padding:13px 0;cursor:pointer;font-weight:700}
+.settings,.checks{flex-wrap:wrap;gap:0 16px;width:100%;margin:0 0 5px}
+.settings input{margin-left:auto;flex:1;min-width:85px;height:32px;max-width:55%}
+#key{margin:8px 0 12px;display:flex;align-items:flex-end;justify-content:space-around;color:var(--grey);font-size:14px}
+#key span{display:block;color:var(--ink);line-height:1.1;text-align:center;font-weight:700}
+.info{margin:0 0 15px;font-size:15px;max-width:66ch}
+.info p+p{margin-top:10px}
+#failure{padding:8px 0;font-weight:700}
+@media(max-width:355px){body{padding:0 10px 20px}nav button{padding:6px 10px}#play{min-width:68px}.playback{gap:8px}#bpm{width:67px;padding:5px}#key{font-size:13px}}
+@media(orientation:landscape) and (min-width:520px) and (max-height:485px){
+ body{max-width:1200px;padding:0 9px 18px}
+ main{display:grid;grid-template-columns:minmax(200px,29%) 1fr;grid-template-rows:auto 1fr;column-gap:16px}
+ #controls{grid-column:1;grid-row:1}
+ #scoreArea{grid-column:2;grid-row:1/3}
+ #notesPanel{grid-column:1;grid-row:2}
+ nav{gap:4px;margin:4px 0 6px}
+ nav button,#home{flex:1;font-size:13px;padding:4px 2px}
+ h1{font-size:18px}#about,#counting{font-size:13px}
+ #barline{margin-top:7px;padding:5px 0;gap:3px}
+ #barText{font-size:14px}#count{font-size:12px}
+ #barline button{min-width:38px;padding:0 6px}
+ #play{min-width:54px;padding:4px 6px}
+ .playback{gap:5px;flex-wrap:wrap}.playback label{font-size:13px}
+ #bpm{width:56px;font-size:14px;padding:3px}
+ #tempoLabel{font-size:0;gap:0}
+ #music{padding-top:4px}
+ #music svg{max-height:calc(100vh - 8px)}
+ #tip{font-size:14px}
+ .settings input{max-width:43%}
+ #key{font-size:11px;flex-wrap:wrap;gap:4px}
+}
+</style>
+<main>
+<section id="controls">
+<nav aria-label="Choose a score">
+ <button id="inv" aria-pressed="true">BWV 784</button><button id="pre" aria-pressed="false">BWV 846</button>
+ <button id="home" aria-label="Go to first bar">Bar 1</button>
+</nav>
+<h1 id="title"></h1>
+<div id="description"><p id="about"></p><p id="counting" hidden></p></div>
+<div class="spread" id="barline">
+ <button id="prev" aria-label="Previous bar">←</button>
+ <div><span id="barText"></span> <span id="count"></span></div>
+ <input id="bar" type="range" min="1" step="1" aria-label="Choose bar">
+ <button id="next" aria-label="Next bar">→</button>
+</div>
+<div class="playback">
+ <button id="play">Play</button>
+ <label><input type="checkbox" id="repeat">Loop bar</label>
+ <label id="tempoLabel"><select id="bpm" aria-label="Quarter notes per minute"></select> bpm</label>
+</div>
+<p id="failure" hidden>Audio couldn’t start. Tap Play to try again.</p>
+</section>
+<section id="scoreArea">
+ <div id="music"></div>
+ <div id="preview" hidden role="button" aria-label="Advance to next bar" tabindex="0">
+  <div id="previewTitle"><span id="nextTitle"></span><span>Tap to advance</span></div>
+  <div id="lookahead"></div>
+ </div>
+ <div id="tip" aria-live="polite"></div>
+</section>
+<section id="notesPanel">
+<details open>
+ <summary>Practice settings</summary>
+ <div class="checks">
+ <label><input type="checkbox" id="letters">Note names</label>
+ <label><input type="checkbox" id="register" checked>Octaves</label>
+ <label><input type="checkbox" id="spans">Hold lines</label>
+ <label><input type="checkbox" id="ahead" checked>Next bar</label>
+ <label><input type="checkbox" id="lead">Count in</label>
+ </div>
+ <label class="settings">Size contrast<input type="range" id="contrast" min="0" max="100" value="100" aria-label="Size contrast"></label>
+ <div id="key"></div>
+</details>
+<details>
+ <summary>How to read the score</summary>
+ <div class="info">
+ <p>Read left to right. Notes lined up vertically start together. Larger characters mean longer holds. The small numbers above the rows count beats.</p>
+ <p>Tap a note for its pitch and length. A sharp or flat above a digit changes that note alone. The small number underneath gives its octave. Middle C is C4.</p>
+ <p>Hold lines show the span of notes longer than a sixteenth. A short stroke entering from the left continues a note from the previous bar. A gap after release is a rest.</p>
+ <p>Play starts at the selected bar. Turn on <b>Count in</b> to hear four clicks first. Turn on <b>Loop bar</b> to repeat one measure. The marker moves at the selected tempo. Each sounding note has an outline.</p>
+ <p>Use <b>846 chords</b> for the condensed Prelude or tap <b>Back</b> to read all 109 pieces with timed holds and rests.</p>
+ </div>
+</details>
+<details>
+ <summary>Scores and timings</summary>
+ <div class="info">
+ <p><b>BWV 784</b> · Two-part Invention No. 13 in A minor. Bach-Gesellschaft III, 1853. Allen Garvin’s public-domain transcription, Mutopia 59. The degrees follow A natural minor. G♯ is a raised 7. A fermata over each final A lets you hold it longer. Playback keeps the written count.</p>
+ <p><b>BWV 846</b> · Prelude in C major, Book I. Franz Kroll’s Bach-Gesellschaft XIV edition, 1866, pp. 3–4. The lower pair have separate rows so you can see their staggered starts. The chord names are editorial.</p>
+ <p>Timing comes from the Leipzig MIDI files. Each bar spans four beats. Tied notes count as a single hold. Starting midway through a tie sounds its remaining part.</p>
+ </div>
+</details>
+</section>
+</main>
+<script type="text/plain" id="score">@NOTES@</script>
+<script type="text/plain" id="chords">@CHORDS@</script>
+<script>
+'use strict'
+@ENGRAVE@
+@PLAYER@
+</script>
+</html>

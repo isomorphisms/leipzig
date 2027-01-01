@@ -1,19 +1,12 @@
-"""Build the featured prelude and the catalogue around score_notes' MIDI pages."""
+"""Shared Android navigation, catalogue and the featured chord guide."""
 
-import csv
 import re
 from pathlib import Path
-from shutil import copytree
-from sys import argv
 from xml.sax.saxutils import quoteattr
 
-from score_notes import CATALOGUE, checked_attacks, generate
+from score_notes import CATALOGUE, checked_attacks
 
 HERE = Path(__file__).resolve().parent
-INK = {degree: color for group, color in [
-    ("15", "#000000"), ("236", "#1854C6"), ("47", "#BF4C00")
-] for degree in group}
-MARK = {"135": "#93509B", "461": "#00856C", "572": "#B63750"}
 COLLECTIONS = {
     "wtc-1": "The Well-Tempered Clavier  ·  I",
     "wtc-2": "The Well-Tempered Clavier  ·  II",
@@ -39,20 +32,9 @@ def degree(pitch):
     return pitch[1:-1] + str(1 + "CDEFGAB".index(pitch[0]))
 
 
-def colored(name):
-    def paint(match):
-        return f'<font fgcolor="{INK[match[0][-1]]}">{match[0]}</font>'
-    return re.sub(r"[♭♯]?[1-7]", paint, name)
-
-
-def group_mark(group):
-    """Mark a written three-note group even if another degree precedes it."""
-    tokens = re.findall(r"[♭♯]?[1-7]", group.split("→")[0])
-    for start in range(len(tokens) - 2):
-        triple = "".join(tokens[start:start + 3])
-        if triple in MARK:
-            return MARK[triple]
-    return "#CDD7D2"
+def degree_spans(name):
+    """Keep accidentals with their digits and give all degrees the same ink."""
+    return re.sub(r"[♭♯]?[1-7]", r'<font fgcolor="#333333">\g<0></font>', name)
 
 
 def pitches(row):
@@ -102,10 +84,10 @@ def button(name, title, style="Tap"):
     return f'<Button style="@style/{style}" android:id="@+id/{name}" android:text={quoteattr(title.replace(chr(39), "’"))}/>'
 
 
-def library(entries):
+def library(entries, introduction="Tap a piece for its rhythm. Tap a bar for the notes and exact times."):
     nav = button("back", "‹  Back") + line("Bach", "Line.Brand")
     body = [line(f"{len(entries)} pieces", "Line.Title"),
-            line("Open a piece to read the notes in playing order. The Prelude in C also has a chord view on the opening page.")]
+            line(introduction)]
     previous = None
     for index, entry in enumerate(entries):
         group = entry["collection"]
@@ -125,10 +107,9 @@ def guide():
         line("One figure for 32 bars", "Line.Section"),
         line("Play C₄ E₄ G₄ C₅ E₅. Replay just G₄ C₅ E₅. Repeat those eight notes. Hold the low pair as the top notes move. C₄ is middle C."),
         line("Tap a bar to see its notes in order, four to a beat. Tap again to fold it up. The last chord sounds all at once."),
-        line("The colors stay with the digits", "Line.Section"),
+        line("Scale degrees in C major", "Line.Section"),
         line("@string/legend", "Line.Harmony"),
-        line("1 is C throughout. A sharp or flat goes with the digit after it. The stripe marks a group of three, even inside a larger chord."),
-        line("@string/marks", "Line.Harmony"),
+        line("1 is C throughout. A sharp or flat goes with the digit after it."),
         line("How close are two chords?", "Line.Section"),
         line("@string/pair", "Line.Harmony"),
         line("Keep F and A. Let C rise to D. The second chord can also be written 246. Putting D in the bass changes how it sounds."),
@@ -141,33 +122,31 @@ def guide():
 
 def detail(number, run):
     if number == 35:
-        return "Strike all five together. Hold.\\n" + colored(" ".join(map(degree, run))) + " " + pitches(run)
+        return "Strike all five together. Hold.\\n" + degree_spans(" ".join(map(degree, run))) + " " + pitches(run)
     beats = []
     for start in range(0, 16, 4):
         section = run[start:start + 4]
-        digits = colored(" ".join(map(degree, section)))
+        digits = degree_spans(" ".join(map(degree, section)))
         beats.append(f"{digits}  {pitches(section)}")
     return "\\n".join(beats)
 
 
 def prelude(entries):
     sections = {int(start): (name, tip) for start, name, tip in table("bach-groups.tsv")}
-    nav = line("Leipzig", "Line.Brand") + button("library", "109 pieces") + button("guide", "Guide")
+    nav = button("back", "‹  Back") + button("library", "109 pieces") + button("guide", "Guide")
     body = [line("J. S. BACH  ·  BWV 846  ·  1 = C", "Line.Small"),
             line("Prelude in C major", "Line.Title"),
-            line("Climb five notes. Replay the top three. Do that twice per bar. Hold the low pair."),
+            line("Play C E G C E, then G C E. Repeat all eight, keeping the first two keys down in each group."),
             line("Tap a bar for every note. C₄ is middle C.", "Line.Small")]
     strings = {
-        "legend": colored("1 2 3 4 5 6 7") + "\\nC D E F G A B",
-        "marks": " ".join(f'<font fgcolor="{color}">▌</font>{colored(group)}' for group, color in MARK.items()),
-        "pair": colored("461 → 462"),
+        "legend": degree_spans("1 2 3 4 5 6 7") + "\\nC D E F G A B",
+        "pair": degree_spans("461 → 462"),
     }
     for number, group, chord, keys, run in read_bars(entries[0]):
         if number in sections:
             title, tip = sections[number]
             body += [line(title, "Line.Section"), line(tip, "Line.Small")]
-        mark = group_mark(group)
-        strings[f"group_{number}"] = colored(group.replace("→", "→\\n"))
+        strings[f"group_{number}"] = degree_spans(group.replace("→", "→\\n"))
         strings[f"run_{number}"] = detail(number, run)
         if number <= 32:
             summary = pitches(keys[:2]) + " " + pitches(keys[2:])
@@ -179,11 +158,10 @@ def prelude(entries):
         body.append(f'''<LinearLayout style="@style/Roll" android:id="@+id/bar">
   <LinearLayout style="@style/Across">
     <TextView style="@style/Line.Small" android:layout_width="25dp" android:text="{number}"/>
-    <View android:layout_width="4dp" android:layout_height="40dp" android:background="{mark}"/>
     <LinearLayout android:orientation="vertical" android:layout_width="99dp" android:paddingLeft="7dp"
         android:layout_height="wrap_content" android:paddingRight="3dp">
       {line(f"@string/group_{number}", "Line.Harmony")}
-      {line(chord, "Line.Small")}
+      {line(chord, "Line.Chord")}
     </LinearLayout>
     {line(summary, "Line.Keys")}
   </LinearLayout>
@@ -191,21 +169,6 @@ def prelude(entries):
 </LinearLayout>
 <View style="@style/Rule"/>''')
     body += [line("Franz Kroll · Leipzig, 1866 · pp. 3–4", "Line.Small"),
-             button("score_000", "Read all 549 note starts  ›", "Tap.Piece")]
+             button("score_000", "Read the rhythm of all 549 notes  ›", "Tap.Piece")]
     values = "\n".join(f'  <string name="{name}" translatable="false">{value}</string>' for name, value in strings.items())
     return page(nav, "\n".join(body)), "<resources>\n" + values + "\n</resources>\n"
-
-
-def build(destination):
-    entries = list(csv.DictReader(CATALOGUE.read_text(encoding="utf-8").splitlines(), delimiter="\t"))
-    main, strings = prelude(entries)
-    copytree(HERE / "res", destination)
-    count, attacks = generate(destination)
-    for name, content in [("layout/prelude", main), ("layout/library", library(entries)),
-                          ("layout/guide", guide()), ("values/pitches", strings)]:
-        (destination / f"{name}.xml").write_text(content, encoding="utf-8")
-    print(f"{count} scores, {attacks} starts. BWV 846 matches all 549 attacks in 35 bars.")
-
-
-if __name__ == "__main__":
-    build(Path(argv[1]))
