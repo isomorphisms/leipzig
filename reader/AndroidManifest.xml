@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.isomorphisms.leipzig" android:versionCode="1" android:versionName="0.1">
+    package="org.isomorphisms.leipzig.rhythm" android:versionCode="6" android:versionName="0.6">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
-    <application android:label="Leipzig" android:theme="@style/LeipzigTheme"
+    <application android:label="Leipzig Rhythm" android:theme="@style/LeipzigTheme"
         android:icon="@drawable/leipzig" android:allowBackup="false">
         <activity android:name="Idric.Generated" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden">

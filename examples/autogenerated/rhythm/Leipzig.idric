@@ -1,0 +1,141 @@
+module Leipzig
+
+import Data.Text
+
+data Activity : Type where [external]
+data View : Type where [external]
+data Resources : Type where [external]
+data Intent : Type where [external]
+data Sheet : Type where [external]
+data Settings : Type where [external]
+
+%foreign "dex:virtual:Landroid/app/Activity;:findViewById:(I)Landroid/view/View;"
+find_sheet : Activity → Int32 → PrimIO View
+%foreign "dex:cast:Landroid/view/View;:Landroid/webkit/WebView;"
+practice_sheet : View → PrimIO Sheet
+%foreign "dex:virtual:Landroid/webkit/WebView;:getSettings:()Landroid/webkit/WebSettings;"
+sheet_settings : Sheet → PrimIO Settings
+%foreign "dex:virtual:Landroid/webkit/WebSettings;:setJavaScriptEnabled:(Z)V"
+run_score : Settings → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/webkit/WebSettings;:setDomStorageEnabled:(Z)V"
+remember_position : Settings → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/webkit/WebSettings;:setBlockNetworkLoads:(Z)V"
+block_network : Settings → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/webkit/WebSettings;:setAllowFileAccess:(Z)V"
+allow_files : Settings → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/webkit/WebSettings;:setAllowContentAccess:(Z)V"
+allow_content : Settings → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/webkit/WebView;:loadUrl:(Ljava/lang/String;)V"
+load_sheet : Sheet → Text → PrimIO ()
+
+%foreign "dex:virtual:Landroid/app/Activity;:getResources:()Landroid/content/res/Resources;"
+resources_of : Activity → PrimIO Resources
+%foreign "dex:virtual:Landroid/content/res/Resources;:getIdentifier:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I"
+resource_number : Resources → Text → Text → Text → PrimIO Int32
+%foreign "dex:virtual:Landroid/content/res/Resources;:getResourceEntryName:(I)Ljava/lang/String;"
+resource_name : Resources → Int32 → PrimIO Text
+%foreign "dex:virtual:Landroid/app/Activity;:setContentView:(I)V"
+show_page : Activity → Int32 → PrimIO ()
+%foreign "dex:virtual:Landroid/app/Activity;:getIntent:()Landroid/content/Intent;"
+launch_intent : Activity → PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:getIntExtra:(Ljava/lang/String;I)I"
+page_request : Intent → Text → Int32 → PrimIO Int32
+%foreign "dex:construct:Landroid/content/Intent;:<init>:()V"
+new_intent : PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:setClassName:(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"
+target_activity : Intent → Text → Text → PrimIO Intent
+%foreign "dex:virtual:Landroid/content/Intent;:putExtra:(Ljava/lang/String;I)Landroid/content/Intent;"
+with_page : Intent → Text → Int32 → PrimIO Intent
+%foreign "dex:virtual:Landroid/app/Activity;:startActivity:(Landroid/content/Intent;)V"
+open_activity : Activity → Intent → PrimIO ()
+%foreign "dex:virtual:Landroid/app/Activity;:finish:()V"
+close_page : Activity → PrimIO ()
+%foreign "dex:virtual:Landroid/view/View;:getId:()I"
+view_id : View → PrimIO Int32
+%foreign "dex:virtual:Landroid/view/View;:findViewById:(I)Landroid/view/View;"
+inside : View → Int32 → PrimIO View
+%foreign "dex:virtual:Landroid/view/View;:getVisibility:()I"
+visibility : View → PrimIO Int32
+%foreign "dex:virtual:Landroid/view/View;:setVisibility:(I)V"
+set_visibility : View → Int32 → PrimIO ()
+
+application : Text
+application = "org.isomorphisms.leipzig.rhythm"
+
+layout_number : Resources → Text → IO Int32
+layout_number resources name = primIO (resource_number resources name "layout" application)
+
+open_practice : Activity → Resources → Int32 → IO ()
+open_practice activity resources page = do
+  primIO (show_page activity page)
+  identity ← primIO (resource_number resources "sheet" "id" application)
+  view ← primIO (find_sheet activity identity)
+  sheet ← primIO (practice_sheet view)
+  settings ← primIO (sheet_settings sheet)
+  -- These Android boolean calls take 1 for enabled and 0 for disabled.
+  primIO (block_network settings 1)
+  primIO (allow_files settings 0)
+  primIO (allow_content settings 0)
+  primIO (remember_position settings 1)
+  primIO (run_score settings 1)
+  primIO (load_sheet sheet "file:///android_asset/practice.html")
+
+%cg dex activity create_view receive_action
+
+%export "dex:create_view"
+create_view : Activity → IO ()
+create_view activity = do
+  resources ← primIO (resources_of activity)
+  default_page ← layout_number resources "opening"
+  practice ← layout_number resources "practice"
+  request ← primIO (launch_intent activity)
+  requested ← primIO (page_request request "page" default_page)
+  first_page ← layout_number resources "guide"
+  limit ← layout_number resources "score_bar"
+  if requested ≟ practice
+    then open_practice activity resources practice
+    else if requested < first_page || requested >= limit
+      then primIO (show_page activity default_page)
+      else primIO (show_page activity requested)
+
+-- Keep just one screen on the Back stack for the whole piece.
+visit : Activity → Resources → Int32 → IO ()
+visit activity resources destination = do
+  request ← primIO (launch_intent activity)
+  current ← primIO (page_request request "page" 0)
+  first_score ← layout_number resources "score_000"
+  limit ← layout_number resources "score_bar"
+  if current >= first_score && current < limit && destination >= first_score && destination < limit
+    then do
+      updated ← primIO (with_page request "page" destination)
+      primIO (show_page activity destination)
+    else do
+      blank ← primIO new_intent
+      target ← primIO (target_activity blank application "Idric.Generated")
+      page ← primIO (with_page target "page" destination)
+      primIO (open_activity activity page)
+
+%export "dex:receive_action"
+receive_action : Activity → View → IO ()
+receive_action activity tapped = do
+  resources ← primIO (resources_of activity)
+  identity ← primIO (view_id tapped)
+  back ← primIO (resource_number resources "back" "id" application)
+  bar ← primIO (resource_number resources "bar" "id" application)
+  if identity ≟ back
+    then primIO (close_page activity)
+    else if identity ≟ bar
+      then do
+        detail ← primIO (resource_number resources "detail" "id" application)
+        line ← primIO (inside tapped detail)
+        state ← primIO (visibility line)
+        if state ≟ 8
+          then primIO (set_visibility line 0)
+          else primIO (set_visibility line 8)
+      else do
+        name ← primIO (resource_name resources identity)
+        destination ← layout_number resources name
+        visit activity resources destination
+
+main : IO ()
+main = pure ()

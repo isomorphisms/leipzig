@@ -5,9 +5,10 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
-from score_notes import CATALOGUE, checked_attacks, generate, pitch_name, quarters, read_smf
+from score_notes import CATALOGUE, checked_events, generate, pitch_name, quarters, read_smf
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
@@ -47,15 +48,29 @@ class ScoreNotes(unittest.TestCase):
             row = next(csv.DictReader(source, delimiter="\t"))
         data = (CATALOGUE.parent / row["path"]).read_bytes()
         with self.assertRaisesRegex(ValueError, "SHA-256"):
-            checked_attacks(row, data[:-1] + bytes([data[-1] ^ 1]))
+            checked_events(row, data[:-1] + bytes([data[-1] ^ 1]))
         with self.assertRaisesRegex(ValueError, "mismatch"):
-            checked_attacks(dict(row, note_ons=0), data)
+            checked_events(dict(row, note_ons=0), data)
         with tempfile.TemporaryDirectory() as directory:
             bad = Path(directory) / "moved.tsv"
             bad.write_bytes(CATALOGUE.read_bytes() + b"\n")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 generate(Path(directory), bad)
             self.assertFalse((bad.parent / "layout").exists())
+
+    def test_edge_audit_rejects_shifted_timing_and_streams(self):
+        with CATALOGUE.open(encoding="utf-8") as source:
+            row = next(csv.DictReader(source, delimiter="\t"))
+        data = (CATALOGUE.parent / row["path"]).read_bytes()
+        events = checked_events(row, data)
+        first = events.notes[0]
+        # All four mutations preserve onset count, pitch range and attack order.
+        for field in ("start", "end", "track", "channel"):
+            changed = first._replace(**{field: getattr(first, field) + 1})
+            wrong = events._replace(notes=[changed, *events.notes[1:]])
+            with self.subTest(field=field), patch("score_notes.read_events", return_value=wrong):
+                with self.assertRaisesRegex(ValueError, "readers disagree"):
+                    checked_events(row, data)
 
     def test_all_pages(self):
         """Decode the labels back into pitches and compare every onset group."""
@@ -75,6 +90,7 @@ class ScoreNotes(unittest.TestCase):
                 self.assertEqual(root.find("include").get("layout"), "@layout/score_bar")
                 views = root.findall("ScrollView/LinearLayout/TextView")
                 self.assertLessEqual(len(views), 60)
+                self.assertEqual({v.get(ANDROID + "textColor") for v in views}, {"#333333", "#666666"})
                 labels = [v.get(ANDROID + "text") for v in views]
                 self.assertIn("BWV " + row["bwv"], labels[0])
                 self.assertEqual(labels[1], row["title"].replace("'", "’"))

@@ -7,8 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from score_events import read_events
-from score_notes import CATALOGUE, checked_attacks
+from score_notes import CATALOGUE, checked_events
 
 SHAPES = {
     "M": (0, 4, 7), "m": (0, 3, 7), "dim": (0, 3, 6), "aug": (0, 4, 8),
@@ -242,8 +241,7 @@ def analyse(rows, executable):
     pieces, batches = [], []
     for row in rows:
         raw = (CATALOGUE.parent / row["path"]).read_bytes()
-        checked_attacks(row, raw)
-        events = read_events(raw)
+        events = checked_events(row, raw)
         tonic, reference, source = anchor(row, events)
         bars, grids = prepare(events)
         pieces.append(Piece(row, tonic, reference, source, events, bars, []))
