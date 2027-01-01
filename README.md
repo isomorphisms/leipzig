@@ -1,5 +1,7 @@
 # Leipzig
 
+[**Chick Corea · Children’s Songs**](jazz/children.md) · 20 numbered pieces with album tracks and MIDI arrangement listings. Supply your own MIDI to read the notes.
+
 [**Miles Davis and John Coltrane**](jazz/) · 39 solo listings with recording times and links to Weimar. Jazz MIDI files are supplied separately.
 
 ## Bach in MIDI

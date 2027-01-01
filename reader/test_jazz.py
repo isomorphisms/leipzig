@@ -39,7 +39,7 @@ class Jazz(unittest.TestCase):
             self.assertEqual(row["performer"], "John Coltrane" if int(number) < 300 else "Miles Davis")
             self.assertEqual(row["source"], f"https://jazzomat.hfm-weimar.de/dbformat/synopsis/solo{number}.html")
         names = ["jazz_" + number for number in self.rows]
-        self.assertEqual(set(pages), {"jazz", *names})
+        self.assertEqual({k for k in pages if not k.startswith("jazz_corea")}, {"jazz", *names})
         buttons = [b.get(ANDROID + "id") for b in xml.fromstring(pages["jazz"]).iter("Button")]
         self.assertCountEqual(buttons, ["@+id/back"] + ["@+id/" + name for name in names])
         for number, row in self.rows.items():

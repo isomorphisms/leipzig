@@ -16,7 +16,7 @@ NOTE_ONS = 106_215
 NAMES = "C C♯ D D♯ E F F♯ G G♯ A A♯ B".split()
 
 
-def read_smf(data):
+def read_smf(data, *, omit_gm_drums=False):
     """SMF 0/1 PPQN subset adapted from Leipzig's inspect_smf.py track walk."""
     pos, end = 0, len(data)
 
@@ -70,7 +70,7 @@ def read_smf(data):
                 event = take(1 if kind in (12, 13) else 2)
                 if max(event) >= 128:
                     raise ValueError("invalid SMF channel payload")
-                if kind == 9 and event[1]:
+                if kind == 9 and event[1] and not (omit_gm_drums and status == 0x99):
                     attacks.append((tick, event[0]))
             else:
                 raise ValueError("missing or unsupported SMF status")
@@ -99,12 +99,12 @@ def pitch_name(midi):
     return NAMES[midi % 12] + str(midi // 12 - 1)
 
 
-def quarters(ppqn, attacks):
+def quarters(ppqn, attacks, *, pitch_label=pitch_name):
     """One-based quarter windows. No rounding, deduplication or meter inference."""
     for number, window in groupby(attacks, key=lambda event: event[0] // ppqn + 1):
         groups = []
         for _, simultaneous in groupby(window, key=lambda event: event[0]):
-            groups.append("+".join(pitch_name(pitch) for _, pitch in simultaneous))
+            groups.append("+".join(pitch_label(pitch) for _, pitch in simultaneous))
         yield str(number) + "  " + " · ".join(groups)
 
 

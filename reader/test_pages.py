@@ -24,7 +24,7 @@ class Pages(unittest.TestCase):
     def test_catalogue(self):
         buttons = [element.get(ANDROID + "id") for element in self.library.iter("Button")]
         scores = [f"@+id/score_{i:03}" for i in range(109)]
-        self.assertEqual(buttons, ["@+id/back", "@+id/jazz"] + scores)
+        self.assertEqual(buttons, ["@+id/back", "@+id/jazz_corea", "@+id/jazz"] + scores)
         harmony = [element.get(ANDROID + "id") for element in self.harmony.iter("Button")]
         self.assertEqual(harmony, ["@+id/back"] + scores)
 
