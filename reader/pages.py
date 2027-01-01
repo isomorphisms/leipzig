@@ -7,7 +7,7 @@ from shutil import copytree
 from sys import argv
 from xml.sax.saxutils import quoteattr
 
-from score_notes import CATALOGUE, checked_attacks, generate, note_blocks, quarters, read_smf
+from score_notes import CATALOGUE, checked_attacks, generate, note_blocks, quarters, read_smf, wrap_chords
 
 HERE = Path(__file__).resolve().parent
 INK = {degree: color for group, color in [
@@ -102,22 +102,104 @@ def button(name, title, style="Tap"):
     return f'<Button style="@style/{style}" android:id="@+id/{name}" android:text={quoteattr(title.replace(chr(39), "’"))}/>'
 
 
-def supplied_solos(directory, known):
+def supplied_jazz(directory, known):
+    solos, songs = {}, {}
     if directory is None:
-        return {}
-    files = {}
+        return solos, songs
     for path in directory.iterdir():
         if path.suffix.lower() not in (".mid", ".midi"):
             continue
-        match = re.fullmatch(r"solo([0-9]+)", path.stem, re.I)
-        if not match or match[1] not in known or not path.is_file():
-            raise ValueError(f"{path.name}: expected a known Weimar ID such as solo323.mid")
-        if match[1] in files:
-            raise ValueError(f"{path.name}: duplicate solo {match[1]}")
-        files[match[1]] = path
-    if not files:
-        raise ValueError("no solo MIDI files in the supplied directory")
-    return files
+        solo = re.fullmatch(r"solo([0-9]+)", path.stem, re.I)
+        song = re.fullmatch(
+            r"(?:corea|(?:chick[ _-]+corea[ _-]+)?children['’]?s[ _-]+songs?(?:[ _-]+no\.?)?)"
+            r"[ _-]*([0-9]{1,2})", path.stem, re.I)
+        if not path.is_file():
+            raise ValueError(f"{path.name}: expected a MIDI file")
+        if solo and solo[1] in known:
+            files, key = solos, solo[1]
+        elif song and 1 <= int(song[1]) <= 20:
+            files, key = songs, int(song[1])
+        else:
+            raise ValueError(f"{path.name}: use solo<ID>.mid or corea01.mid through corea20.mid")
+        if key in files:
+            raise ValueError(f"{path.name} and {files[key].name} select the same entry")
+        files[key] = path
+    if not solos and not songs:
+        raise ValueError("no jazz MIDI files in the supplied directory")
+    return solos, songs
+
+
+def web_link(url):
+    return (f'<TextView style="@style/Line.Small" android:autoLink="web" '
+            f'android:minHeight="48dp" android:gravity="center_vertical" '
+            f'android:text={quoteattr(url)}/>')
+
+
+def corea_notes(ppqn, attacks):
+    """Pair keys with expandable fixed-C degrees. Group by onset, never assume 4/4."""
+    degrees = "1 ♯1 2 ♯2 3 4 ♯4 5 ♯5 6 ♯6 7".split()
+    keys = list(quarters(ppqn, attacks))
+    digits = list(quarters(ppqn, attacks, pitch_label=lambda pitch: degrees[pitch % 12]))
+    for start in range(0, len(keys), 4):
+        block = next(note_blocks(keys[start:start + 4]))
+        detail = r"\n".join(wrap_chords(row.replace("  ", " ")) for row in digits[start:start + 4])
+        yield (f'<LinearLayout style="@style/Roll" android:id="@+id/bar">\n'
+               f'{block}\n'
+               f'<TextView style="@style/Line.Detail" android:id="@+id/detail" '
+               f'android:text={quoteattr(detail)}/>\n'
+               f'</LinearLayout>\n<View style="@style/Rule"/>')
+
+
+def corea_pages(files):
+    with (HERE.parent / "jazz/children.tsv").open(encoding="utf-8") as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+    if [row["song"] for row in rows] != [str(i) for i in range(1, 21)]:
+        raise ValueError("expected Children’s Songs 1–20 in order")
+    nav = button("back", "‹  Back") + line("Chick Corea", "Line.Brand")
+    index = [line("Children’s Songs", "Line.Title"),
+             line(f"Notes for {len(files)} of 20" if files else "20 pieces · Catalogue only", "Line.Small"),
+             line("ECM 1267 · Piano", "Line.Section"),
+             line("Nos. 16 and 17 share track 16. Track 20 is the Addendum. "
+                  "Times below are for the recording."),
+             line("The MIDI listings for Nos. 19 and 20 include a band.", "Line.Small")]
+    pages, seen = {}, {}
+    for row in rows:
+        number = int(row["song"])
+        name = f"jazz_corea_{number:02}"
+        length = row["ecm_track_length"]
+        shared = " shared" if number in (16, 17) else ""
+        recording = f"Track {row['ecm_track']} · {length}{shared}"
+        suffix = " · Notes" if number in files else ""
+        index.extend([button(name, f"No. {number} · {recording}{suffix}", "Tap.Piece"),
+                      '<View style="@style/Rule"/>'])
+        body = [line(f"Children’s Song No. {number}", "Line.Title"),
+                line(f"ECM 1267 · {recording}", "Line.Small")]
+        if number in (16, 17):
+            body.append(line("The time covers Nos. 16 and 17 together.", "Line.Small"))
+        if number in files:
+            path = files[number]
+            try:
+                _, ppqn, attacks = read_smf(path.read_bytes(), omit_gm_drums=True)
+            except ValueError as error:
+                raise ValueError(f"{path.name}: {error}") from error
+            signature = (ppqn, tuple(attacks))
+            if signature in seen:
+                raise ValueError(f"{path.name} repeats the notes for No. {seen[signature]}")
+            seen[signature] = number
+            body += [line(f"Notes · {len(attacks):,} starts", "Line.Section"),
+                     line("Tap a group for degrees with C = 1. Numbers at left count quarters. "
+                          "A plus joins simultaneous keys. A dot separates attacks. "
+                          "All channels except GM percussion are combined.", "Line.Small")]
+            body.extend(corea_notes(ppqn, attacks))
+        else:
+            body.append(line("No local MIDI in this build.", "Line.Section"))
+        body += [line("Independent MIDI arrangement", "Line.Section"),
+                 line(row["listed_instruments"]), web_link(row["midi_listing"])]
+        pages[name] = page(nav, "\n".join(body))
+    index += [line("Album and track times", "Line.Section"),
+              web_link("https://ecmrecords.com/product/childrens-songs-chick-corea/")]
+    pages["jazz_corea"] = page(nav, "\n".join(index))
+    return pages
 
 
 def jazz_pages(directory=None):
@@ -127,13 +209,13 @@ def jazz_pages(directory=None):
     expected = {str(i) for i in (*range(215, 235), *range(309, 328))}
     if len(rows) != len(expected) or ids != expected:
         raise ValueError("missing, duplicate or unexpected Weimar solo ID")
-    files = supplied_solos(directory, ids)
+    files, songs = supplied_jazz(directory, ids)
     back = button("back", "‹  Back")
     index = [line("Davis & Coltrane", "Line.Title"),
              line(f"39 solos  ·  Notes for {len(files)}" if files
                   else "39 solos  ·  Catalogue only", "Line.Small"),
              line("Choose a solo for the album, time in the track and Weimar link.")]
-    pages = {}
+    pages = corea_pages(songs)
     previous = None
     for row in rows:
         solo, player, title = row["solo_id"], row["performer"], row["title"]
@@ -149,9 +231,7 @@ def jazz_pages(directory=None):
                 line("Recording", "Line.Section"), line(f"{row['album']} · {row['year']}"),
                 line(f"{row['position']} · {notes:,} notes"),
                 line(f"Weimar Jazz Database · {solo}", "Line.Section"),
-                f'<TextView style="@style/Line.Small" android:autoLink="web" '
-                f'android:minHeight="48dp" android:gravity="center_vertical" '
-                f'android:text={quoteattr(row["source"])}/>']
+                web_link(row["source"])]
         if solo in files:
             _, ppqn, attacks = read_smf(files[solo].read_bytes())
             if len(attacks) != notes:
@@ -172,7 +252,9 @@ def library(entries, *, include_jazz=False):
     nav = button("back", "‹  Back") + line("Library" if include_jazz else "Bach", "Line.Brand")
     body = []
     if include_jazz:
-        body += [button("jazz", "Davis & Coltrane · 39 solos ›", "Tap.Piece"),
+        body += [button("jazz_corea", "Chick Corea · Children’s Songs ›", "Tap.Piece"),
+                 '<View style="@style/Rule"/>',
+                 button("jazz", "Davis & Coltrane · 39 solos ›", "Tap.Piece"),
                  '<View style="@style/Rule"/>']
     prefix = "Bach · " if include_jazz else ""
     body += [line(f"{prefix}{len(entries)} pieces", "Line.Title"),
@@ -267,8 +349,8 @@ def prelude(entries):
     return page(nav, "\n".join(body)), "<resources>\n" + values + "\n</resources>\n"
 
 
-def build(destination, solos=None):
-    jazz = jazz_pages(solos)
+def build(destination, jazz_directory=None):
+    jazz = jazz_pages(jazz_directory)
     entries = list(csv.DictReader(CATALOGUE.read_text(encoding="utf-8").splitlines(), delimiter="\t"))
     main, strings = prelude(entries)
     copytree(HERE / "res", destination)

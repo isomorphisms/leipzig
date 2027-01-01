@@ -29,6 +29,7 @@ table = dump("resources")
 resources = {name: int(num, 16) for num, name in re.findall(r"resource (0x[0-9a-f]+) (\S+)", table)}
 scores = [f"score_{i:03}" for i in range(109)]
 jazz = ["jazz"] + [f"jazz_{i}" for i in (*range(215, 235), *range(309, 328))]
+jazz += ["jazz_corea"] + [f"jazz_corea_{i:02}" for i in range(1, 21)]
 pages = ["guide", *jazz, "library", "prelude"] + scores
 first = resources["layout/guide"]
 for index, name in enumerate(pages):
@@ -52,8 +53,10 @@ for name in pages + ["score_bar"]:
     if name in scores or name in jazz:
         expected = [element.get(android + "text").replace(r"\n", "\n")
                     for element in elements.iter() if element.get(android + "text") is not None]
-        actual = re.findall(r':text\(0x0101014f\)="(.*?)" \(Raw: ', packaged, re.S)
-        # xmltree indents wrapped attribute values at the depth of the TextView.
-        actual = [text.replace("\n" + " " * 16, "\n") for text in actual]
+        # xmltree repeats the attribute indentation on each continuation line.
+        # Expandable note groups are one level deeper than ordinary score labels.
+        fields = re.findall(r'^([ ]*)A: [^\n]*?:text\(0x0101014f\)="(.*?)" \(Raw: ',
+                            packaged, re.S | re.M)
+        actual = [text.replace("\n" + indent, "\n") for indent, text in fields]
         require(actual == expected, f"note text changed while linking {name}")
 print("Packaged pages, note text, click targets and DEX checked.")
